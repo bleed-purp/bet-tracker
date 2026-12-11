@@ -453,6 +453,7 @@ function drawFinder() {
     <div class="actions"><button class="btn primary" ${f.loading || !f.sports.size ? 'disabled' : ''} onclick="runFinder(false)">${f.loading ? 'Scanning…' : 'Scan'}</button>
       ${r && cachedAgo ? `<button class="btn" ${f.loading ? 'disabled' : ''} onclick="runFinder(true)">Scan fresh</button>` : ''}<span class="spacer"></span><button class="btn ghost" onclick="closeModal()">Close</button></div>
     ${f.error ? `<div class="review-note" style="margin-top:12px;border-radius:10px">${esc(f.error)}</div>` : ''}
+    ${r && r.warnings && r.warnings.length ? `<div class="review-note" style="margin-top:12px;border-radius:10px">Some odds couldn't be loaded and were skipped: ${esc(r.warnings.join(' · '))}</div>` : ''}
     ${r ? `<div class="fmeta">${r.counts.priced} FanDuel prices checked across ${r.counts.quotes} quotes · ${r.counts.qualified} qualified${cachedAgo ? ` · from ${Math.round(cachedAgo / 60000)} min ago (free)` : ''}${r.quota?.spent_this_run ? ` · used ${r.quota.spent_this_run} credits` : ''}</div>
       ${r.parlays.length ? r.parlays.map((p, i) => `<div class="fpar">
         <div class="fpar-head"><span class="bet-title">Parlay ${i + 1}</span><span class="odds">${fmtOdds(p.odds)}</span><span class="spacer"></span><span class="fev big">EV ${evTxt(p.ev)}</span></div>
