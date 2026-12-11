@@ -72,11 +72,18 @@ header h1{font-family:var(--cond);font-weight:700;font-size:30px;letter-spacing:
 .legs{padding:4px 0}
 .leg{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 14px;align-items:center}
 .leg+.leg{border-top:1px solid #1c2530}
+.leg{position:relative;transition:background .4s ease}
+.leg.oncourt{background:linear-gradient(90deg,rgba(47,210,122,.20),rgba(47,210,122,.07) 70%,rgba(47,210,122,.03))}
+.leg.oncourt::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--green);border-radius:0 3px 3px 0}
+.court{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin-left:8px;vertical-align:1px}
+.court.on{color:var(--green)} .court.off{color:var(--faint)}
+.court.on i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
 .leg-name{font-weight:600;font-size:15px}
 .leg-detail{grid-column:1;color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums}
 .pill{grid-row:1/span 2;grid-column:2;font-size:11.5px;font-weight:700;letter-spacing:.5px;padding:5px 9px;border-radius:8px;text-transform:uppercase;white-space:nowrap}
 .bar{grid-column:1/-1;height:6px;border-radius:4px;background:#1f2a35;margin-top:6px;position:relative;overflow:hidden}
 .bar i{position:absolute;inset:0 auto 0 0;border-radius:4px;transition:width .6s ease}
+.leg-detail .left{color:var(--text);font-weight:600}
 .s-hit{color:var(--green);background:var(--green-bg)} .s-on_pace{color:var(--green);background:var(--green-bg)}
 .s-close{color:var(--amber);background:var(--amber-bg)} .s-behind,.s-lost{color:var(--red);background:var(--red-bg)}
 .s-check{color:var(--amber);background:var(--amber-bg)}
@@ -187,18 +194,35 @@ function legLabel(l) {
   if (l.kind === 'moneyline') return `${l.team} ML`;
   return `${l.game_label || 'Game'} ${l.side === 'under' ? 'Under' : 'Over'} ${l.line}`;
 }
+function hasBar(l) { return (l.kind === 'prop' || l.kind === 'total') && l.current != null && l.line; }
+// How much room is left on an under: the line minus what they have so far (never below 0).
+function underLeft(l) { return Math.max(0, Number(l.line) - Number(l.current)); }
 function legBar(l) {
-  if ((l.kind !== 'prop' && l.kind !== 'total') || l.current == null || !l.line) return '';
-  const target = l.side === 'under' ? Number(l.line) : Math.ceil(Number(l.line));
-  const pct = Math.max(3, Math.min(100, (Number(l.current) / target) * 100));
+  if (!hasBar(l)) return '';
+  if (l.side === 'under') {
+    // Unders count DOWN: the bar starts full and drains toward the line.
+    const pct = l.status === 'lost' ? 0 : Math.max(0, Math.min(100, (underLeft(l) / Number(l.line)) * 100));
+    return `<div class="bar under"><i class="c-${l.status}" style="width:${pct}%"></i></div>`;
+  }
+  const pct = Math.max(3, Math.min(100, (Number(l.current) / Math.ceil(Number(l.line))) * 100));
   return `<div class="bar"><i class="c-${l.status}" style="width:${pct}%"></i></div>`;
+}
+function underNote(l) {
+  if (!hasBar(l) || l.side !== 'under' || ['lost', 'push', 'void'].includes(l.status)) return '';
+  const left = +underLeft(l).toFixed(1);
+  const unit = l.kind === 'total' ? '' : ' ' + (SHORT[l.stat] || l.stat);
+  return ` · <b class="left">${left}${unit} to spare</b>`;
 }
 function legHTML(l) {
   const st = l.status || 'pending';
   const detail = l.detail || (l.game_label ? l.game_label : 'Waiting for tip-off');
-  return `<div class="leg"><div class="leg-name">${esc(legLabel(l))}</div>
+  // on_court: true = on the court/field right now, false = on the bench, null = unknown (not live, or a sport ESPN doesn't report)
+  const where = /\./.test(l.sport || '') ? 'field' : 'court';
+  const court = l.on_court === true ? `<span class="court on"><i></i>On ${where}</span>`
+    : l.on_court === false ? `<span class="court off">Bench</span>` : '';
+  return `<div class="leg ${l.on_court === true ? 'oncourt' : ''}"><div class="leg-name">${esc(legLabel(l))}${court}</div>
     <span class="pill s-${st}">${STATUS[st] || st}</span>
-    <div class="leg-detail">${esc(detail)}</div>${legBar(l)}</div>`;
+    <div class="leg-detail">${esc(detail)}${underNote(l)}</div>${legBar(l)}</div>`;
 }
 function betHTML(b) {
   const legs = b.legs || [];
@@ -355,11 +379,12 @@ const demo = (() => {
     ],
     bets: [
       { id: 'b1', source: 'bot', label: '2 Leg Parlay', odds: 264, stake: 10, to_win: 26.4, status: 'open', legs: [
-        { kind: 'prop', player: 'Jayson Tatum', stat: 'points', side: 'over', line: 27.5, current: 19, status: 'on_pace', detail: '5:00 - 3rd · 19 pts', game_id: 'g1', game_label: 'BOS @ MIA' },
+        { kind: 'prop', player: 'Jayson Tatum', stat: 'points', side: 'over', line: 27.5, current: 19, status: 'on_pace', detail: '5:00 - 3rd · 19 pts', game_id: 'g1', game_label: 'BOS @ MIA', sport: 'nba', on_court: true },
         { kind: 'spread', team: 'Celtics', line: -4.5, current: 8, status: 'on_pace', detail: '5:00 - 3rd · +8', game_id: 'g1' }] },
       { id: 'b2', source: 'manual', label: 'Same Game Parlay', odds: 410, stake: 5, to_win: 20.5, status: 'open', legs: [
         { kind: 'prop', player: 'Nikola Jokić', stat: 'rebounds', side: 'over', line: 11.5, current: 12, status: 'hit', detail: 'Halftime · 12 reb', game_id: 'g2' },
-        { kind: 'prop', player: 'Jamal Murray', stat: 'points', side: 'over', line: 19.5, current: 7, status: 'behind', detail: 'Halftime · 7 pts', game_id: 'g2' },
+        { kind: 'prop', player: 'Brandon Ingram', stat: 'points', side: 'under', line: 20.5, current: 12, status: 'on_pace', detail: '8:41 - 3rd · 12 pts', game_id: 'g2', sport: 'nba', on_court: true },
+        { kind: 'prop', player: 'Jamal Murray', stat: 'points', side: 'over', line: 19.5, current: 7, status: 'behind', detail: '8:41 - 3rd · 7 pts', game_id: 'g2', sport: 'nba', on_court: false },
         { kind: 'moneyline', team: 'Nuggets', current: 2, status: 'close', detail: 'Halftime · +2', game_id: 'g2' }] },
       { id: 'b3', source: 'manual', label: '3 Leg Parlay', odds: 612, stake: 10, to_win: 61.2, status: 'open', legs: [
         { kind: 'prop', player: 'Patrick Mahomes', stat: 'pass_yds', side: 'over', line: 249.5, current: 188, status: 'on_pace', detail: '8:12 - 3rd · 188 pass yds', game_id: 'g5' },
