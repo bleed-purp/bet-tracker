@@ -67,6 +67,22 @@ header h1{font-family:var(--cond);font-weight:700;font-size:30px;letter-spacing:
 .odds{font-family:var(--cond);font-size:18px;color:var(--dim);font-weight:600}
 .src{font-size:10.5px;font-weight:700;letter-spacing:.8px;padding:3px 7px;border-radius:6px;background:var(--blue-bg);color:var(--blue)}
 .src.mine{background:#1f2a36;color:var(--dim)}
+.src.maker{background:var(--amber-bg);color:var(--amber)}
+.fnote{color:var(--dim);font-size:12.5px;line-height:1.5;margin:6px 0}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fmeta{color:var(--dim);font-size:12px;margin:14px 0 8px}
+.fpar{border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin-top:10px;overflow:hidden}
+.fpar-head{display:flex;align-items:center;gap:8px;padding:12px 14px 2px}
+.fleg{padding:10px 14px;border-top:1px solid #1c2530}
+.fpar .fleg:first-of-type{margin-top:8px}
+.fleg-top{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.fodds{font-family:var(--cond);font-size:18px;font-weight:700}
+.fleg-sub{color:var(--dim);font-size:12.5px;margin-top:2px}
+.fleg-stats{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--dim);margin-top:6px}
+.fleg-stats b{color:var(--text)}
+.fev{color:var(--green);font-weight:700}.fev.big{font-family:var(--cond);font-size:20px}
+.fflag{color:var(--amber);font-weight:600}
+.btn[disabled]{opacity:.5;cursor:default}
 .money{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim)}
 .money b{display:block;color:var(--text);font-family:var(--cond);font-size:19px}
 .legs{padding:4px 0}
@@ -118,7 +134,9 @@ body.kiosk .kclock{display:block}
 .kclock{display:none;font-family:var(--cond);font-size:34px;font-weight:600;color:var(--dim)}
 header h1{white-space:nowrap}
 .controls{display:flex;gap:6px}
-@media (max-width:560px){.totals{grid-template-columns:repeat(2,1fr)}header h1{font-size:26px}header{gap:8px}.updated{font-size:11.5px}}
+@media (max-width:560px){.totals{grid-template-columns:repeat(2,1fr)}header h1{font-size:26px}header{gap:8px;flex-wrap:wrap}.updated{font-size:11.5px}
+  header .controls{width:100%;order:5}header .controls .btn{flex:1}header .controls .btn.ghost{flex:0 0 auto}}
+html,body{overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -231,7 +249,7 @@ function betHTML(b) {
   const result = b.status === 'won' ? `<span class="pill s-hit" style="grid-row:auto">Won</span>` : b.status === 'lost' ? `<span class="pill s-lost" style="grid-row:auto">Lost</span>` : b.status === 'void' ? `<span class="pill s-void" style="grid-row:auto">Void</span>` : '';
   return `<article class="bet ${b.status}">
     <div class="bet-head">
-      <span class="src ${b.source === 'bot' ? '' : 'mine'}">${b.source === 'bot' ? 'BOT' : 'MINE'}</span>
+      <span class="src ${b.source === 'bot' ? '' : b.source === 'maker' ? 'maker' : 'mine'}">${b.source === 'bot' ? 'BOT' : b.source === 'maker' ? 'FINDER' : 'MINE'}</span>
       <span class="bet-title">${esc(title)}</span><span class="odds">${fmtOdds(b.odds)}</span>
       <div class="money">${fmt$(b.stake)} to win<b>${fmt$(b.to_win)}</b></div>
     </div>
@@ -257,7 +275,7 @@ function render() {
     <header><span class="live-dot ${fresh ? '' : 'stale'}"></span><h1>Live bets</h1>
       <span class="updated">${DEMO ? 'Demo data' : state.watched_at ? 'Updated ' + new Date(state.watched_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</span>
       <span class="spacer"></span><span class="kclock" id="kclock"></span>
-      <span class="controls"><button class="btn primary" onclick="openEditor()">+ Add bet</button>
+      <span class="controls"><button class="btn" onclick="openFinder()">Find parlays</button><button class="btn primary" onclick="openEditor()">+ Add bet</button>
       <button class="btn ghost" onclick="openSettings()" aria-label="Settings">⚙︎</button></span></header>
     <div class="totals">
       <div class="tot"><div class="k">Open bets</div><div class="v">${live.length}</div></div>
@@ -363,6 +381,80 @@ async function deleteBet() {
 }
 function closeModal() { $('#modal').classList.remove('open'); editing = null; }
 $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') closeModal(); });
+
+// ───────── Find parlays (calls the separate "scan" function; only spends Odds API credits when you press Scan) ─────────
+const SCAN_SPORTS = [['nba', 'NBA'], ['ncaab', 'NCAAB'], ['nfl', 'NFL'], ['ncaaf', 'NCAAF'], ['nhl', 'NHL'], ['soccer', 'Soccer (EPL)']];
+let finder = { sports: new Set(load('bt_scan_sports') ? load('bt_scan_sports').split(',') : ['nba']), props: false, stake: Number(load('bt_scan_stake')) || 10, result: null, loading: false, credits: null, error: null };
+const scanUrl = () => CFG.url.replace(/\/bets$/, '/scan');
+async function scanApi(params) {
+  if (DEMO) return demoScan(params);
+  const q = new URLSearchParams(params).toString();
+  const res = await fetch(`${scanUrl()}${params.route ? '/' + params.route : ''}?${q}`, { headers: { 'x-tracker-key': CFG.key } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+async function openFinder() {
+  finder.error = null; drawFinder(); $('#modal').classList.add('open');
+  try { const qd = await scanApi({ route: 'quota' }); finder.credits = qd.quota?.remaining ?? finder.credits; drawFinder(); } catch (e) {}
+}
+function pct(x) { return (x * 100).toFixed(1) + '%'; }
+function evTxt(x) { return (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%'; }
+function startTxt(iso) { const d = new Date(iso); return d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+function finderLeg(l) {
+  return `<div class="fleg"><div class="fleg-top"><b>${esc(l.text)}</b><span class="fodds">${fmtOdds(l.fanduel_odds)}</span></div>
+    <div class="fleg-sub">${esc(l.sport_name)} · ${esc(l.game)} · ${esc(startTxt(l.commence))}</div>
+    <div class="fleg-stats"><span>Market <b>${pct(l.market_p)}</b> vs FanDuel <b>${pct(l.fanduel_p)}</b></span><span class="fev">EV ${evTxt(l.ev)}</span>
+      <span>${l.books} books${l.pinnacle ? ' incl. Pinnacle' : ''}</span>${l.line_differs ? '<span class="fflag">FanDuel line differs</span>' : ''}</div></div>`;
+}
+function drawFinder() {
+  const f = finder, r = f.result;
+  const cachedAgo = r && Object.keys(r.cached || {}).length ? Math.max(...Object.values(r.cached).map((t) => Date.now() - new Date(t).getTime())) : 0;
+  $('#sheet').innerHTML = `<h2>Find parlays</h2>
+    <p class="fnote">Compares FanDuel's price with the true chance from 9 other sportsbooks (Pinnacle counts triple). Legs must be −150 to +110 and worth 2–15% more than the market. Nothing is scanned until you press Scan.</p>
+    <label>Sports</label><div class="fchips">${SCAN_SPORTS.map(([k, n]) => `<button class="tab ${f.sports.has(k) ? 'on' : ''}" onclick="toggleScanSport('${k}')">${n}</button>`).join('')}</div>
+    <div class="row" style="grid-template-columns:1fr 1fr;margin-top:4px">
+      <div><label>Stake $</label><input inputmode="decimal" value="${esc(f.stake)}" oninput="finder.stake=parseFloat(this.value)||10;store('bt_scan_stake',finder.stake)"></div>
+      <div><label>Player props</label><select onchange="finder.props=this.value==='1';drawFinder()"><option value="0" ${!f.props ? 'selected' : ''}>Off (game lines)</option><option value="1" ${f.props ? 'selected' : ''}>On (more credits)</option></select></div></div>
+    <p class="fnote">Cost: about 3 credits per sport for game lines${f.props ? ', plus about 1 credit per prop market per game (up to 4 games per sport)' : ''}. Repeat scans within 10 minutes are free.${f.credits != null ? ` <b>${f.credits} credits left.</b>` : ''}</p>
+    <div class="actions"><button class="btn primary" ${f.loading || !f.sports.size ? 'disabled' : ''} onclick="runFinder(false)">${f.loading ? 'Scanning…' : 'Scan'}</button>
+      ${r && cachedAgo ? `<button class="btn" ${f.loading ? 'disabled' : ''} onclick="runFinder(true)">Scan fresh</button>` : ''}<span class="spacer"></span><button class="btn ghost" onclick="closeModal()">Close</button></div>
+    ${f.error ? `<div class="review-note" style="margin-top:12px;border-radius:10px">${esc(f.error)}</div>` : ''}
+    ${r ? `<div class="fmeta">${r.counts.priced} FanDuel prices checked across ${r.counts.quotes} quotes · ${r.counts.qualified} qualified${cachedAgo ? ` · from ${Math.round(cachedAgo / 60000)} min ago (free)` : ''}${r.quota?.spent_this_run ? ` · used ${r.quota.spent_this_run} credits` : ''}</div>
+      ${r.parlays.length ? r.parlays.map((p, i) => `<div class="fpar">
+        <div class="fpar-head"><span class="bet-title">Parlay ${i + 1}</span><span class="odds">${fmtOdds(p.odds)}</span><span class="spacer"></span><span class="fev big">EV ${evTxt(p.ev)}</span></div>
+        <div class="fleg-sub" style="padding:0 14px">True chance ${pct(p.true_chance)} · $${finder.stake} wins $${toWin(p.odds, finder.stake)}</div>
+        ${p.same_game ? `<div class="review-note">Same-game parlay: FanDuel usually prices same-game parlays lower, and this EV assumes the legs are independent. Check the price in the app.</div>` : ''}
+        ${p.legs.map(finderLeg).join('')}
+        <div class="actions" style="padding:0 14px 12px;margin-top:6px"><button class="btn primary" onclick="addFinderParlay(${i})">Add to tracker</button></div></div>`).join('')
+      : `<div class="empty" style="padding:24px 14px;margin-top:10px">${esc(r.message || 'No parlay right now.')}</div>`}
+      ${r.legs.length ? `<label style="margin-top:14px">All qualifying legs</label>${r.legs.map(finderLeg).join('')}` : ''}` : ''}`;
+}
+function toWin(odds, stake) { return (odds > 0 ? stake * odds / 100 : stake * 100 / -odds).toFixed(2); }
+function toggleScanSport(k) { finder.sports.has(k) ? finder.sports.delete(k) : finder.sports.add(k); store('bt_scan_sports', [...finder.sports].join(',')); drawFinder(); }
+async function runFinder(fresh) {
+  finder.loading = true; finder.error = null; drawFinder();
+  try {
+    finder.result = await scanApi({ sports: [...finder.sports].join(','), props: finder.props ? '1' : '0', stake: finder.stake, fresh: fresh ? '1' : '0' });
+    if (finder.result.quota?.credits_left != null) finder.credits = finder.result.quota.credits_left;
+  } catch (e) { finder.error = 'Scan failed: ' + e.message; }
+  finder.loading = false; drawFinder();
+}
+async function addFinderParlay(i) {
+  const p = finder.result.parlays[i];
+  const payload = { ...p.tracker_payload, source: 'maker', stake: finder.stake, to_win: Number(toWin(p.odds, finder.stake)) };
+  try { await api('add', payload); toast('Added to tracker'); closeModal(); refresh(); } catch (e) { toast('Error: ' + e.message); }
+}
+function demoScan(params) {
+  if (params.route === 'quota') return { quota: { remaining: 336 } };
+  const t = Date.now() + 5 * 3600e3;
+  const leg = (text, sport_name, game, odds, mp, fp, ev, books, line_differs, tl) => ({ text, sport_name, game, commence: new Date(t).toISOString(), fanduel_odds: odds, market_p: mp, fanduel_p: fp, ev, books, pinnacle: true, line_differs, tracker_leg: tl });
+  const a = leg('Army Black Knights +10.5', 'College basketball', 'Army Black Knights @ Navy Midshipmen', -102, 0.538, 0.483, 0.065, 5, true, { kind: 'spread', team: 'Army Black Knights', line: 10.5, game_label: 'Army Black Knights @ Navy Midshipmen' });
+  const b = leg('Over 146.5 total', 'College basketball', 'Duke Blue Devils @ UNC Tar Heels', -110, 0.545, 0.5, 0.041, 6, true, { kind: 'total', side: 'over', line: 146.5, game_label: 'Duke Blue Devils @ UNC Tar Heels' });
+  return { counts: { quotes: 1680, priced: 84, qualified: 2 }, cached: {}, quota: { credits_left: 333, spent_this_run: 3 },
+    parlays: [{ odds: 278, true_chance: 0.293, ev: 0.109, same_game: false, legs: [a, b], tracker_payload: { source: 'maker', label: '2 Leg Parlay', odds: 278, stake: 10, to_win: 27.8, legs: [a.tracker_leg, b.tracker_leg] } }],
+    legs: [a, b], message: null };
+}
 
 // ───────── demo data ─────────
 const demo = (() => {
