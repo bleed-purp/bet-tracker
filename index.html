@@ -68,6 +68,34 @@ header h1{font-family:var(--cond);font-weight:700;font-size:30px;letter-spacing:
 .src{font-size:10.5px;font-weight:700;letter-spacing:.8px;padding:3px 7px;border-radius:6px;background:var(--blue-bg);color:var(--blue)}
 .src.mine{background:#1f2a36;color:var(--dim)}
 .src.maker{background:var(--amber-bg);color:var(--amber)}
+.viewswitch{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:14px}
+.viewswitch button{background:none;border:0;padding:8px 16px;border-radius:9px;font-weight:600;font-size:14px;color:var(--dim);cursor:pointer}
+.viewswitch button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.fchips.schips{margin-bottom:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.schips::-webkit-scrollbar{display:none}
+.schips .tab{flex:0 0 auto}.schips small{opacity:.6;font-weight:500}
+.sgroup{margin-top:14px}
+.shead{font-family:var(--cond);font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--dim);margin:0 2px 6px}
+.shead small{font-family:var(--body);font-size:12px;opacity:.7}
+.sgame{display:grid;grid-template-columns:78px 1fr auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.sgame.mine{border-color:rgba(242,180,58,.55)}
+.sgame.post{opacity:.75}
+.sleft{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.mybet{margin-top:4px;align-self:flex-start;white-space:nowrap}
+.sstatus{white-space:nowrap;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px}
+.sgame.in .sstatus{color:var(--green)}
+.ldot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;display:inline-block}
+.steams{display:flex;flex-direction:column;gap:6px;min-width:0}
+.steam{display:flex;align-items:center;gap:8px;min-width:0}
+.steam img,.steam .nologo{width:22px;height:22px;object-fit:contain;flex:0 0 22px;border-radius:4px}
+.steam .nologo{background:#1f2a36}
+.sname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14.5px}
+.sname em{font-style:normal;color:var(--dim);font-size:12px;font-weight:600}
+.sname small{color:var(--faint);font-weight:500;font-size:11.5px}
+.sscore{font-family:var(--cond);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;min-width:26px;text-align:right;color:var(--dim)}
+.steam.lead .sscore{color:var(--text)}
+.sright{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px;color:var(--dim);text-align:right;white-space:nowrap}
+.stv{color:var(--faint)}
+@media (max-width:420px){.sgame{grid-template-columns:84px 1fr;gap:10px}.sright{grid-column:2;flex-direction:row;gap:10px;justify-content:flex-start}}
 .fnote{color:var(--dim);font-size:12.5px;line-height:1.5;margin:6px 0}
 .fchips{display:flex;flex-wrap:wrap;gap:6px}
 .fmeta{color:var(--dim);font-size:12px;margin:14px 0 8px}
@@ -196,7 +224,7 @@ async function api(route, body) {
 }
 
 async function refresh() {
-  try { state = await api('state'); lastOk = Date.now(); render(); }
+  try { state = await api('state'); lastOk = Date.now(); render(); if (view === 'schedule') loadSchedule(); }
   catch (e) { renderStale(String(e.message || e)); }
 }
 
@@ -277,7 +305,8 @@ function render() {
       <span class="spacer"></span><span class="kclock" id="kclock"></span>
       <span class="controls"><button class="btn" onclick="openFinder()">Find parlays</button><button class="btn primary" onclick="openEditor()">+ Add bet</button>
       <button class="btn ghost" onclick="openSettings()" aria-label="Settings">⚙︎</button></span></header>
-    <div class="totals">
+    <div class="viewswitch"><button class="${view === 'bets' ? 'on' : ''}" onclick="setView('bets')">My bets</button><button class="${view === 'schedule' ? 'on' : ''}" onclick="setView('schedule')">Schedule</button></div>
+    ${view === 'schedule' ? scheduleHTML() : `<div class="totals">
       <div class="tot"><div class="k">Open bets</div><div class="v">${live.length}</div></div>
       <div class="tot"><div class="k">Legs hit</div><div class="v">${legsLive.filter((l) => l.status === 'hit').length}/${legsLive.length}</div></div>
       <div class="tot"><div class="k">At risk</div><div class="v">${fmt$(risk)}</div></div>
@@ -288,7 +317,7 @@ function render() {
       <div class="clock">${esc(g.state === 'pre' ? new Date(g.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : g.clock)}</div></div>`).join('')}</div>` : ''}
     <div class="tabs"><button class="tab ${tab === 'live' ? 'on' : ''}" onclick="setTab('live')">Open (${live.length})</button>
       <button class="tab ${tab === 'settled' ? 'on' : ''}" onclick="setTab('settled')">Settled (${settled.length})</button></div>
-    ${shown.length ? `<div class="bets">${shown.map(betHTML).join('')}</div>` : `<div class="empty">${tab === 'live' ? 'No open bets.<br>Screenshot a FanDuel slip and tap <b>Track Bet</b> in the share sheet.' : 'Nothing settled in the last 36 hours.'}</div>`}
+    ${shown.length ? `<div class="bets">${shown.map(betHTML).join('')}</div>` : `<div class="empty">${tab === 'live' ? 'No open bets.<br>Screenshot a FanDuel slip and tap <b>Track Bet</b> in the share sheet.' : 'Nothing settled in the last 36 hours.'}</div>`}`}
   </div>`;
   tickClock();
 }
@@ -383,8 +412,11 @@ function closeModal() { $('#modal').classList.remove('open'); editing = null; }
 $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') closeModal(); });
 
 // ───────── Find parlays (calls the separate "scan" function; only spends Odds API credits when you press Scan) ─────────
-const SCAN_SPORTS = [['nba', 'NBA'], ['ncaab', 'NCAAB'], ['nfl', 'NFL'], ['ncaaf', 'NCAAF'], ['nhl', 'NHL'], ['soccer', 'Soccer (EPL)']];
-let finder = { sports: new Set(load('bt_scan_sports') ? load('bt_scan_sports').split(',') : ['nba']), props: false, stake: Number(load('bt_scan_stake')) || 10, result: null, loading: false, credits: null, error: null };
+const SCAN_SPORTS = [['nba', 'NBA'], ['ncaab', 'NCAAB'], ['nfl', 'NFL'], ['ncaaf', 'NCAAF'], ['nhl', 'NHL'], ['soccer', 'Soccer']];
+// Odds API soccer keys the scanner supports (sports.py). Each league picked costs its own credits.
+const SCAN_LEAGUES = [['soccer_epl', 'Premier League'], ['soccer_uefa_champs_league', 'Champions League'], ['soccer_spain_la_liga', 'La Liga'],
+  ['soccer_usa_mls', 'MLS'], ['soccer_italy_serie_a', 'Serie A'], ['soccer_germany_bundesliga', 'Bundesliga'], ['soccer_france_ligue_one', 'Ligue 1']];
+let finder = { leagues: new Set(load('bt_scan_leagues') ? load('bt_scan_leagues').split(',') : ['soccer_epl']), sports: new Set(load('bt_scan_sports') ? load('bt_scan_sports').split(',') : ['nba']), props: false, stake: Number(load('bt_scan_stake')) || 10, result: null, loading: false, credits: null, error: null };
 const scanUrl = () => CFG.url.replace(/\/bets$/, '/scan');
 async function scanApi(params) {
   if (DEMO) return demoScan(params);
@@ -413,10 +445,11 @@ function drawFinder() {
   $('#sheet').innerHTML = `<h2>Find parlays</h2>
     <p class="fnote">Compares FanDuel's price with the true chance from 9 other sportsbooks (Pinnacle counts triple). Legs must be −150 to +110 and worth 2–15% more than the market. Nothing is scanned until you press Scan.</p>
     <label>Sports</label><div class="fchips">${SCAN_SPORTS.map(([k, n]) => `<button class="tab ${f.sports.has(k) ? 'on' : ''}" onclick="toggleScanSport('${k}')">${n}</button>`).join('')}</div>
+    ${f.sports.has('soccer') ? `<label>Soccer leagues <span style="text-transform:none;letter-spacing:0">(each one costs its own credits)</span></label><div class="fchips">${SCAN_LEAGUES.map(([k, n]) => `<button class="tab ${f.leagues.has(k) ? 'on' : ''}" onclick="toggleScanLeague('${k}')">${n}</button>`).join('')}</div>` : ''}
     <div class="row" style="grid-template-columns:1fr 1fr;margin-top:4px">
       <div><label>Stake $</label><input inputmode="decimal" value="${esc(f.stake)}" oninput="finder.stake=parseFloat(this.value)||10;store('bt_scan_stake',finder.stake)"></div>
       <div><label>Player props</label><select onchange="finder.props=this.value==='1';drawFinder()"><option value="0" ${!f.props ? 'selected' : ''}>Off (game lines)</option><option value="1" ${f.props ? 'selected' : ''}>On (more credits)</option></select></div></div>
-    <p class="fnote">Cost: about 3 credits per sport for game lines${f.props ? ', plus about 1 credit per prop market per game (up to 4 games per sport)' : ''}. Repeat scans within 10 minutes are free.${f.credits != null ? ` <b>${f.credits} credits left.</b>` : ''}</p>
+    <p class="fnote">Cost: about 3 credits per sport for game lines${f.sports.has('soccer') ? `, and up to 4 per soccer league (${f.leagues.size} picked)` : ''}${f.props ? ', plus about 1 credit per prop market per game (up to 4 games per sport or league)' : ''}. Your pick right now: about <b>${scanCost()}</b> credits. Repeat scans within 10 minutes are free.${f.credits != null ? ` <b>${f.credits} credits left.</b>` : ''}</p>
     <div class="actions"><button class="btn primary" ${f.loading || !f.sports.size ? 'disabled' : ''} onclick="runFinder(false)">${f.loading ? 'Scanning…' : 'Scan'}</button>
       ${r && cachedAgo ? `<button class="btn" ${f.loading ? 'disabled' : ''} onclick="runFinder(true)">Scan fresh</button>` : ''}<span class="spacer"></span><button class="btn ghost" onclick="closeModal()">Close</button></div>
     ${f.error ? `<div class="review-note" style="margin-top:12px;border-radius:10px">${esc(f.error)}</div>` : ''}
@@ -431,11 +464,21 @@ function drawFinder() {
       ${r.legs.length ? `<label style="margin-top:14px">All qualifying legs</label>${r.legs.map(finderLeg).join('')}` : ''}` : ''}`;
 }
 function toWin(odds, stake) { return (odds > 0 ? stake * odds / 100 : stake * 100 / -odds).toFixed(2); }
+function scanCost() {
+  let c = 0;
+  for (const s of finder.sports) c += s === 'soccer' ? 4 * finder.leagues.size : 3;
+  if (finder.props) for (const s of finder.sports) c += (s === 'soccer' ? finder.leagues.size : 1) * 4 * 2;
+  return c;
+}
+function toggleScanLeague(k) {
+  if (finder.leagues.has(k)) { if (finder.leagues.size > 1) finder.leagues.delete(k); } else finder.leagues.add(k);
+  store('bt_scan_leagues', [...finder.leagues].join(',')); drawFinder();
+}
 function toggleScanSport(k) { finder.sports.has(k) ? finder.sports.delete(k) : finder.sports.add(k); store('bt_scan_sports', [...finder.sports].join(',')); drawFinder(); }
 async function runFinder(fresh) {
   finder.loading = true; finder.error = null; drawFinder();
   try {
-    finder.result = await scanApi({ sports: [...finder.sports].join(','), props: finder.props ? '1' : '0', stake: finder.stake, fresh: fresh ? '1' : '0' });
+    finder.result = await scanApi({ sports: [...finder.sports].join(','), props: finder.props ? '1' : '0', stake: finder.stake, fresh: fresh ? '1' : '0', soccer_leagues: [...finder.leagues].join(',') });
     if (finder.result.quota?.credits_left != null) finder.credits = finder.result.quota.credits_left;
   } catch (e) { finder.error = 'Scan failed: ' + e.message; }
   finder.loading = false; drawFinder();
@@ -454,6 +497,97 @@ function demoScan(params) {
   return { counts: { quotes: 1680, priced: 84, qualified: 2 }, cached: {}, quota: { credits_left: 333, spent_this_run: 3 },
     parlays: [{ odds: 278, true_chance: 0.293, ev: 0.109, same_game: false, legs: [a, b], tracker_payload: { source: 'maker', label: '2 Leg Parlay', odds: 278, stake: 10, to_win: 27.8, legs: [a.tracker_leg, b.tracker_leg] } }],
     legs: [a, b], message: null };
+}
+
+// ───────── Schedule: every game today/tomorrow across all sports (ESPN, free) ─────────
+let view = load('bt_view') || 'bets';
+let sched = { league: 'all', offset: 0, sport: load('bt_sched_sport') || 'all', time: load('bt_sched_time') || 'all', data: null, loading: false, error: null };
+const SCHED_SPORTS = [['all', 'All'], ['NBA', 'NBA'], ['NCAAB', 'NCAAB'], ['NCAAW', 'NCAAW'], ['NFL', 'NFL'], ['NCAAF', 'NCAAF'], ['NHL', 'NHL'], ['soccer', 'Soccer']];
+const LEAGUE_NAMES = { EPL: 'Premier League', UCL: 'Champions League', UEL: 'Europa League', UECL: 'Conference League', 'La Liga': 'La Liga', 'Serie A': 'Serie A', Bundesliga: 'Bundesliga', 'Ligue 1': 'Ligue 1', MLS: 'MLS', 'Liga MX': 'Liga MX' };
+const SCHED_TIMES = [['all', 'All day'], ['live', 'Live now'], ['soon', 'Next 3 hrs'], ['afternoon', 'Before 5 PM'], ['evening', '5–9 PM'], ['late', '9 PM+'], ['final', 'Final']];
+function setView(v) { view = v; store('bt_view', v); render(); if (v === 'schedule') loadSchedule(); }
+async function loadSchedule(force) {
+  if (sched.loading) return;
+  if (!force && sched.data && sched.data.offset === sched.offset && Date.now() - sched.data.fetched < 30000) return;
+  sched.loading = true; if (view === 'schedule') render();
+  try {
+    const d = DEMO ? demoSchedule() : await api(`schedule?offset=${sched.offset}`);
+    sched.data = { ...d, offset: sched.offset, fetched: Date.now() }; sched.error = null;
+  } catch (e) { sched.error = String(e.message || e); }
+  sched.loading = false; if (view === 'schedule') render();
+}
+function setSched(k, v) { sched[k] = v; if (k === 'sport') sched.league = 'all'; if (k === 'sport') store('bt_sched_sport', v); if (k === 'time') store('bt_sched_time', v); if (k === 'offset') { sched.data = null; loadSchedule(true); } render(); }
+function etHour(iso) { return Number(new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false })) % 24; }
+function schedFilter(g) {
+  if (sched.sport !== 'all' && (sched.sport === 'soccer' ? g.family !== 'soccer' : g.sport !== sched.sport)) return false;
+  if (sched.sport === 'soccer' && sched.league !== 'all' && g.sport !== sched.league) return false;
+  const h = etHour(g.start), mins = (new Date(g.start) - Date.now()) / 60000;
+  switch (sched.time) {
+    case 'live': return g.state === 'in';
+    case 'soon': return g.state === 'pre' && mins <= 180;
+    case 'afternoon': return h < 17;
+    case 'evening': return h >= 17 && h < 21;
+    case 'late': return h >= 21 || h < 4;
+    case 'final': return g.state === 'post';
+    default: return true;
+  }
+}
+function myGameIds() {
+  const ids = new Set(), labels = [];
+  for (const b of state.bets || []) if (['open', 'review'].includes(b.status)) for (const l of b.legs || []) { if (l.game_id) ids.add(String(l.game_id)); if (l.game_label) labels.push(l.game_label.toLowerCase()); }
+  return { ids, labels };
+}
+function schedTeam(t, g, isHome) {
+  const lead = g.state !== 'pre' && t.score != null && Number(t.score) > Number((isHome ? g.away : g.home).score ?? -1);
+  return `<div class="steam ${lead ? 'lead' : ''}">${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy">` : '<i class="nologo"></i>'}
+    <span class="sname">${t.rank ? `<em>${t.rank}</em> ` : ''}${esc(t.short)}${t.record ? ` <small>${esc(t.record)}</small>` : ''}</span>
+    <span class="sscore">${g.state === 'pre' ? '' : esc(t.score ?? '')}</span></div>`;
+}
+function schedGame(g, mine) {
+  const status = g.state === 'pre' ? new Date(g.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : g.clock;
+  return `<div class="sgame ${g.state} ${mine ? 'mine' : ''}">
+    <div class="sleft"><span class="gsport">${esc(g.sport)}</span><span class="sstatus">${g.state === 'in' ? '<i class="ldot"></i>' : ''}${esc(status)}</span>${mine ? '<span class="src maker mybet">MY BET</span>' : ''}</div>
+    <div class="steams">${schedTeam(g.away, g, false)}${schedTeam(g.home, g, true)}</div>
+    <div class="sright">${g.spread ? `<span>${esc(g.spread)}</span>` : ''}${g.total ? `<span>O/U ${esc(g.total)}</span>` : ''}${g.tv ? `<span class="stv">${esc(g.tv)}</span>` : ''}</div></div>`;
+}
+function scheduleHTML() {
+  const all = sched.data?.games || [];
+  const games = all.filter(schedFilter).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  const { ids, labels } = myGameIds();
+  const isMine = (g) => ids.has(String(g.id)) || labels.some((l) => l.includes(g.home.name.toLowerCase()) || l.includes(g.away.name.toLowerCase()));
+  const counts = Object.fromEntries(SCHED_SPORTS.map(([k]) => [k, all.filter((g) => k === 'all' || (k === 'soccer' ? g.family === 'soccer' : g.sport === k)).length]));
+  // group by start time
+  const groups = [];
+  for (const g of games) {
+    const key = g.state === 'in' ? 'Live now' : g.state === 'post' ? 'Final' : new Date(g.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    let grp = groups.find((x) => x.key === key); if (!grp) groups.push(grp = { key, games: [] }); grp.games.push(g);
+  }
+  const order = (k) => (k === 'Live now' ? 0 : k === 'Final' ? 2 : 1);
+  groups.sort((a, b) => order(a.key) - order(b.key));
+  return `<div class="tabs" style="flex-wrap:wrap">${[[0, 'Today'], [1, 'Tomorrow']].map(([o, n]) => `<button class="tab ${sched.offset === o ? 'on' : ''}" onclick="setSched('offset',${o})">${n}</button>`).join('')}
+      <span class="spacer"></span><span class="updated" style="align-self:center">${sched.loading ? 'Loading…' : `${games.length} of ${all.length} games`}</span></div>
+    <div class="fchips schips">${SCHED_SPORTS.filter(([k]) => k === 'all' || counts[k]).map(([k, n]) => `<button class="tab ${sched.sport === k ? 'on' : ''}" onclick="setSched('sport','${k}')">${n}${k !== 'all' ? ` <small>${counts[k]}</small>` : ''}</button>`).join('')}</div>
+    ${sched.sport === 'soccer' ? (() => { const lg = [...new Set(all.filter((g) => g.family === 'soccer').map((g) => g.sport))];
+      return `<div class="fchips schips">${[['all', 'All leagues'], ...lg.map((x) => [x, LEAGUE_NAMES[x] || x])].map(([k, n]) => `<button class="tab ${sched.league === k ? 'on' : ''}" onclick="sched.league='${k}';render()">${esc(n)}${k !== 'all' ? ` <small>${all.filter((g) => g.sport === k).length}</small>` : ''}</button>`).join('')}</div>`; })() : ''}
+    <div class="fchips schips">${SCHED_TIMES.map(([k, n]) => `<button class="tab ${sched.time === k ? 'on' : ''}" onclick="setSched('time','${k}')">${n}</button>`).join('')}</div>
+    ${sched.error ? `<div class="review-note" style="border-radius:10px">Couldn't load the schedule: ${esc(sched.error)}</div>` : ''}
+    ${!sched.data && sched.loading ? '<div class="empty">Loading games…</div>'
+      : groups.length ? groups.map((grp) => `<div class="sgroup"><div class="shead">${esc(grp.key)} <small>${grp.games.length}</small></div>${grp.games.map((g) => schedGame(g, isMine(g))).join('')}</div>`).join('')
+      : `<div class="empty">No games match these filters.</div>`}`;
+}
+function demoSchedule() {
+  const t = Date.now(), team = (name, short, abbr, score, record, rank) => ({ name, short, abbr, score, logo: null, record, rank });
+  const g = (id, sport, family, start, state, clock, a, h, spread, total, tv) => ({ id, sport, family, start: new Date(start).toISOString(), state, clock, away: a, home: h, spread, total, tv });
+  return { date: 'demo', games: [
+    g('g1', 'NBA', 'basketball', t - 5400e3, 'in', '5:00 - 3rd', team('Miami Heat', 'Heat', 'MIA', '70', '12-10'), team('Boston Celtics', 'Celtics', 'BOS', '78', '16-7'), 'BOS -4.5', 221.5, 'ESPN'),
+    g('g5', 'NFL', 'football', t - 6000e3, 'in', '8:12 - 3rd', team('Kansas City Chiefs', 'Chiefs', 'KC', '24', '10-3'), team('Cincinnati Bengals', 'Bengals', 'CIN', '17', '7-6'), 'KC -3.5', 47.5, 'Prime Video'),
+    g('g8', 'NCAAB', 'basketball', t + 2 * 3600e3, 'pre', '', team('Duke Blue Devils', 'Duke', 'DUKE', null, '9-1', 4), team('North Carolina Tar Heels', 'North Carolina', 'UNC', null, '8-2', 12), 'DUKE -2.5', 152.5, 'ESPN2'),
+    g('g9', 'NCAAB', 'basketball', t + 2 * 3600e3, 'pre', '', team('Army Black Knights', 'Army', 'ARMY', null, '4-6'), team('Navy Midshipmen', 'Navy', 'NAVY', null, '6-4'), 'NAVY -10.5', 132.5, 'CBSSN'),
+    g('g7', 'NHL', 'hockey', t + 3600e3, 'pre', '', team('Edmonton Oilers', 'Oilers', 'EDM', null, '18-9-3'), team('Buffalo Sabres', 'Sabres', 'BUF', null, '12-14-4'), 'EDM -1.5', 6.5, 'ESPN+'),
+    g('g11', 'La Liga', 'soccer', t + 4 * 3600e3, 'pre', '', team('Real Madrid', 'Real Madrid', 'RMA', null, '11-2-3'), team('FC Barcelona', 'Barcelona', 'BAR', null, '12-1-3'), null, null, 'ESPN+'),
+    g('g12', 'UCL', 'soccer', t - 2 * 3600e3, 'in', "62'", team('Inter Milan', 'Inter', 'INT', '1', '4-1-1'), team('Bayern Munich', 'Bayern', 'BAY', '1', '5-0-1'), null, null, 'Paramount+'),
+    g('g10', 'EPL', 'soccer', t - 9 * 3600e3, 'post', 'FT', team('Chelsea', 'Chelsea', 'CHE', '1', '9-4-3'), team('Arsenal', 'Arsenal', 'ARS', '2', '11-3-2'), null, null, 'Peacock'),
+  ] };
 }
 
 // ───────── demo data ─────────
