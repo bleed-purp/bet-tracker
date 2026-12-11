@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bets">
+<meta name="theme-color" content="#0b0f14">
+<title>Live bets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0f14; --panel:#131a22; --panel2:#18212b; --line:#24303d; --text:#e8eef4; --dim:#8a99a8; --faint:#5b6b7b;
+  --green:#2fd27a; --green-bg:rgba(47,210,122,.13); --amber:#f2b43a; --amber-bg:rgba(242,180,58,.13);
+  --red:#ff5c5c; --red-bg:rgba(255,92,92,.13); --blue:#5aa9ff; --blue-bg:rgba(90,169,255,.13);
+  --radius:14px; --cond:'Barlow Condensed', system-ui, sans-serif; --body:'Inter', system-ui, -apple-system, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+header h1{font-family:var(--cond);font-weight:700;font-size:30px;letter-spacing:.5px;margin:0;text-transform:uppercase}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(47,210,122,.6);animation:pulse 2s infinite}
+.live-dot.stale{background:var(--faint);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,210,122,.55)}70%{box-shadow:0 0 0 9px rgba(47,210,122,0)}100%{box-shadow:0 0 0 0 rgba(47,210,122,0)}}
+.updated{color:var(--dim);font-size:13px}
+.spacer{flex:1}
+.btn{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.btn:hover{border-color:#36475a}
+.btn.primary{background:var(--green);border-color:var(--green);color:#06210f}
+.btn.danger{color:var(--red)}
+.btn.ghost{background:none}
+
+/* totals */
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.tot{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.tot .k{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.tot .v{font-family:var(--cond);font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+
+/* games strip */
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.game{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:118px}
+.game.mine{border-color:#2f5d45}
+.game .teams{font-family:var(--cond);font-size:17px;font-weight:600;display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.game .gsport{font-size:10px;font-weight:700;letter-spacing:.7px;color:var(--faint);text-transform:uppercase}
+.game .clock{font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap}
+.game.in .clock{color:var(--green)}
+
+/* tabs */
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:600;color:var(--dim);cursor:pointer}
+.tab.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+
+/* bets */
+.bets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:12px}
+.bet{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.bet.won{border-color:rgba(47,210,122,.55)} .bet.lost{opacity:.62} .bet.review{border-color:rgba(242,180,58,.6)}
+.bet-head{display:flex;align-items:center;gap:8px;padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.bet-title{font-family:var(--cond);font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.odds{font-family:var(--cond);font-size:18px;color:var(--dim);font-weight:600}
+.src{font-size:10.5px;font-weight:700;letter-spacing:.8px;padding:3px 7px;border-radius:6px;background:var(--blue-bg);color:var(--blue)}
+.src.mine{background:#1f2a36;color:var(--dim)}
+.money{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim)}
+.money b{display:block;color:var(--text);font-family:var(--cond);font-size:19px}
+.legs{padding:4px 0}
+.leg{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 14px;align-items:center}
+.leg+.leg{border-top:1px solid #1c2530}
+.leg-name{font-weight:600;font-size:15px}
+.leg-detail{grid-column:1;color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums}
+.pill{grid-row:1/span 2;grid-column:2;font-size:11.5px;font-weight:700;letter-spacing:.5px;padding:5px 9px;border-radius:8px;text-transform:uppercase;white-space:nowrap}
+.bar{grid-column:1/-1;height:6px;border-radius:4px;background:#1f2a35;margin-top:6px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:4px;transition:width .6s ease}
+.s-hit{color:var(--green);background:var(--green-bg)} .s-on_pace{color:var(--green);background:var(--green-bg)}
+.s-close{color:var(--amber);background:var(--amber-bg)} .s-behind,.s-lost{color:var(--red);background:var(--red-bg)}
+.s-check{color:var(--amber);background:var(--amber-bg)}
+.s-pending,.s-live,.s-push,.s-void{color:var(--dim);background:#1f2a36} .s-live{color:var(--blue);background:var(--blue-bg)}
+.c-hit,.c-on_pace{background:var(--green)} .c-close{background:var(--amber)} .c-behind,.c-lost{background:var(--red)} .c-check,.c-pending,.c-live,.c-push,.c-void{background:var(--blue)}
+.bet-foot{display:flex;gap:8px;align-items:center;padding:8px 14px 12px;color:var(--dim);font-size:12.5px}
+.review-note{background:var(--amber-bg);color:var(--amber);padding:9px 14px;font-size:13px;font-weight:500}
+.empty{color:var(--dim);text-align:center;padding:48px 16px;border:1px dashed var(--line);border-radius:var(--radius);line-height:1.6}
+
+/* modal + setup */
+.modal{position:fixed;inset:0;background:rgba(3,6,9,.72);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.modal.open{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media (min-width:700px){.modal{align-items:center}.sheet{border-radius:18px}}
+.sheet h2{font-family:var(--cond);text-transform:uppercase;font-size:24px;margin:0 0 12px}
+label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.5px}
+input,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 11px;font-size:16px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.leg-edit{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;background:var(--panel2)}
+.leg-edit .row{grid-template-columns:1fr 1fr}
+.actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.setup{max-width:480px;margin:10vh auto 0;padding:16px}
+.setup p{color:var(--dim);line-height:1.55;font-size:14.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+
+/* kiosk (tablet in the frame) */
+body.kiosk .controls,body.kiosk .tabs,body.kiosk .bet-foot .btn{display:none}
+body.kiosk .wrap{max-width:none;padding:18px 22px}
+body.kiosk header h1{font-size:34px}
+body.kiosk .kclock{display:block}
+.kclock{display:none;font-family:var(--cond);font-size:34px;font-weight:600;color:var(--dim)}
+header h1{white-space:nowrap}
+.controls{display:flex;gap:6px}
+@media (max-width:560px){.totals{grid-template-columns:repeat(2,1fr)}header h1{font-size:26px}header{gap:8px}.updated{font-size:11.5px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ───────── config ─────────
+const qs = new URLSearchParams(location.search);
+const hash = new URLSearchParams(location.hash.slice(1));
+const KIOSK = qs.has('kiosk');
+if (KIOSK) document.body.classList.add('kiosk');
+function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+if (hash.get('url') && hash.get('key')) { store('bt_url', hash.get('url')); store('bt_key', hash.get('key')); history.replaceState(null, '', location.pathname + location.search); }
+let CFG = { url: (load('bt_url') || '').replace(/\/$/, ''), key: load('bt_key') || '' };
+let DEMO = qs.has('demo') || load('bt_demo') === '1';
+
+let state = { bets: [], games: [], watched_at: null };
+let tab = load('bt_tab') || 'live';
+let lastOk = 0;
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SHORT = { points: 'pts', rebounds: 'reb', assists: 'ast', threes: '3PM', steals: 'stl', blocks: 'blk', pra: 'PRA', pr: 'P+R', pa: 'P+A', ra: 'R+A',
+  pass_yds: 'pass yds', pass_tds: 'pass TD', pass_comp: 'comp', pass_att: 'pass att', ints: 'INT', rush_yds: 'rush yds', rush_att: 'carries', rec_yds: 'rec yds',
+  receptions: 'rec', rush_rec_yds: 'rush+rec yds', longest_rec: 'long rec', longest_rush: 'long rush', anytime_td: 'TD', kicking_pts: 'kick pts',
+  goals: 'goals', shots: 'shots', saves: 'saves', blocked_shots: 'blk shots', hits: 'hits', shots_on_target: 'SOT' };
+const STAT_NAMES = { points: 'Points', rebounds: 'Rebounds', assists: 'Assists', threes: 'Made threes', steals: 'Steals', blocks: 'Blocks', pra: 'Pts + Reb + Ast', pr: 'Pts + Reb', pa: 'Pts + Ast', ra: 'Reb + Ast',
+  pass_yds: 'Passing yards', pass_tds: 'Passing TDs', pass_comp: 'Completions', pass_att: 'Pass attempts', ints: 'Interceptions thrown', rush_yds: 'Rushing yards', rush_att: 'Rush attempts',
+  rec_yds: 'Receiving yards', receptions: 'Receptions', rush_rec_yds: 'Rush + rec yards', longest_rec: 'Longest reception', longest_rush: 'Longest rush', anytime_td: 'Anytime TD (line 0.5)', kicking_pts: 'Kicking points',
+  goals: 'Goals / anytime scorer (line 0.5)', shots: 'Shots (on goal in NHL)', saves: 'Goalie saves', blocked_shots: 'Blocked shots', hits: 'Hits', shots_on_target: 'Shots on target' };
+const STAT_GROUPS = [
+  ['Basketball', ['points', 'rebounds', 'assists', 'threes', 'pra', 'pr', 'pa', 'ra', 'steals', 'blocks']],
+  ['Football', ['pass_yds', 'pass_tds', 'pass_comp', 'pass_att', 'ints', 'rush_yds', 'rush_att', 'rec_yds', 'receptions', 'rush_rec_yds', 'longest_rec', 'longest_rush', 'anytime_td', 'kicking_pts']],
+  ['Hockey (points, assists above work too)', ['goals', 'shots', 'saves', 'blocked_shots', 'hits']],
+  ['Soccer (goals, shots, saves, assists above too)', ['shots_on_target']],
+];
+const STATUS = { pending: 'Not started', live: 'Live', on_pace: 'On pace', close: 'Close', behind: 'Behind', hit: 'Hit', lost: 'Lost', push: 'Push', void: 'Void', check: 'Check' };
+const fmtOdds = (o) => o == null ? '' : (o > 0 ? '+' + o : String(o));
+const fmt$ = (n) => n == null ? '—' : '$' + Number(n).toFixed(2).replace(/\.00$/, '');
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+
+// ───────── API ─────────
+async function api(route, body) {
+  if (DEMO) return demoApi(route, body);
+  const res = await fetch(`${CFG.url}/${route}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'x-tracker-key': CFG.key, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.status);
+  return data;
+}
+
+async function refresh() {
+  try { state = await api('state'); lastOk = Date.now(); render(); }
+  catch (e) { renderStale(String(e.message || e)); }
+}
+
+// ───────── rendering ─────────
+function legLabel(l) {
+  if (l.kind === 'prop') {
+    if (Number(l.line) === 0.5 && l.side !== 'under' && ['anytime_td', 'goals'].includes(l.stat)) return `${l.player} anytime ${l.stat === 'goals' ? 'goal' : 'TD'}`;
+    return `${l.player} ${l.side === 'under' ? 'U' : 'O'} ${l.line} ${SHORT[l.stat] || l.stat}`;
+  }
+  if (l.kind === 'btts') return `Both teams score: ${l.side === 'no' ? 'No' : 'Yes'}`;
+  if (l.kind === 'moneyline' && l.team === 'Draw') return `Draw${l.game_label ? ' · ' + l.game_label : ''}`;
+  if (l.kind === 'spread') return `${l.team} ${Number(l.line) > 0 ? '+' : ''}${l.line}`;
+  if (l.kind === 'moneyline') return `${l.team} ML`;
+  return `${l.game_label || 'Game'} ${l.side === 'under' ? 'Under' : 'Over'} ${l.line}`;
+}
+function legBar(l) {
+  if ((l.kind !== 'prop' && l.kind !== 'total') || l.current == null || !l.line) return '';
+  const target = l.side === 'under' ? Number(l.line) : Math.ceil(Number(l.line));
+  const pct = Math.max(3, Math.min(100, (Number(l.current) / target) * 100));
+  return `<div class="bar"><i class="c-${l.status}" style="width:${pct}%"></i></div>`;
+}
+function legHTML(l) {
+  const st = l.status || 'pending';
+  const detail = l.detail || (l.game_label ? l.game_label : 'Waiting for tip-off');
+  return `<div class="leg"><div class="leg-name">${esc(legLabel(l))}</div>
+    <span class="pill s-${st}">${STATUS[st] || st}</span>
+    <div class="leg-detail">${esc(detail)}</div>${legBar(l)}</div>`;
+}
+function betHTML(b) {
+  const legs = b.legs || [];
+  const hits = legs.filter((l) => l.status === 'hit').length;
+  const title = b.label || (legs.length > 1 ? `${legs.length} Leg Parlay` : 'Straight');
+  const result = b.status === 'won' ? `<span class="pill s-hit" style="grid-row:auto">Won</span>` : b.status === 'lost' ? `<span class="pill s-lost" style="grid-row:auto">Lost</span>` : b.status === 'void' ? `<span class="pill s-void" style="grid-row:auto">Void</span>` : '';
+  return `<article class="bet ${b.status}">
+    <div class="bet-head">
+      <span class="src ${b.source === 'bot' ? '' : 'mine'}">${b.source === 'bot' ? 'BOT' : 'MINE'}</span>
+      <span class="bet-title">${esc(title)}</span><span class="odds">${fmtOdds(b.odds)}</span>
+      <div class="money">${fmt$(b.stake)} to win<b>${fmt$(b.to_win)}</b></div>
+    </div>
+    ${b.status === 'review' ? `<div class="review-note">Couldn't read every leg from the screenshot. Tap Fix to check it.</div>` : ''}
+    <div class="legs">${legs.map(legHTML).join('') || '<div class="leg"><div class="leg-detail">No legs yet</div></div>'}</div>
+    <div class="bet-foot">${result}<span>${hits}/${legs.length} hit</span><span class="spacer"></span>
+      <button class="btn ghost" onclick="openEditor('${b.id}')">${b.status === 'review' ? 'Fix' : 'Edit'}</button></div>
+  </article>`;
+}
+function render() {
+  const bets = state.bets || [];
+  const live = bets.filter((b) => ['open', 'review'].includes(b.status));
+  const settled = bets.filter((b) => !['open', 'review'].includes(b.status));
+  const shown = tab === 'live' ? live : settled;
+  const legsLive = live.flatMap((b) => b.legs || []);
+  const risk = live.reduce((s, b) => s + (Number(b.stake) || 0), 0);
+  const toWin = live.reduce((s, b) => s + (Number(b.to_win) || 0), 0);
+  const myGames = new Set(legsLive.map((l) => l.game_id).filter(Boolean));
+  const games = (state.games || []).slice().sort((a, b) => (myGames.has(b.id) - myGames.has(a.id)) || ({ in: 0, pre: 1, post: 2 }[a.state] - { in: 0, pre: 1, post: 2 }[b.state]));
+  const fresh = state.watched_at && Date.now() - new Date(state.watched_at).getTime() < 120000;
+
+  $('#app').innerHTML = `<div class="wrap">
+    <header><span class="live-dot ${fresh ? '' : 'stale'}"></span><h1>Live bets</h1>
+      <span class="updated">${DEMO ? 'Demo data' : state.watched_at ? 'Updated ' + new Date(state.watched_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</span>
+      <span class="spacer"></span><span class="kclock" id="kclock"></span>
+      <span class="controls"><button class="btn primary" onclick="openEditor()">+ Add bet</button>
+      <button class="btn ghost" onclick="openSettings()" aria-label="Settings">⚙︎</button></span></header>
+    <div class="totals">
+      <div class="tot"><div class="k">Open bets</div><div class="v">${live.length}</div></div>
+      <div class="tot"><div class="k">Legs hit</div><div class="v">${legsLive.filter((l) => l.status === 'hit').length}/${legsLive.length}</div></div>
+      <div class="tot"><div class="k">At risk</div><div class="v">${fmt$(risk)}</div></div>
+      <div class="tot"><div class="k">To win</div><div class="v" style="color:var(--green)">${fmt$(toWin)}</div></div>
+    </div>
+    ${games.length ? `<div class="strip">${games.map((g) => `<div class="game ${g.state} ${myGames.has(g.id) ? 'mine' : ''}">
+      <div class="gsport">${esc(g.sport || '')}</div><div class="teams"><span>${esc(g.label)}</span><span>${g.state === 'pre' ? '' : `${g.away ?? 0}-${g.home ?? 0}`}</span></div>
+      <div class="clock">${esc(g.state === 'pre' ? new Date(g.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : g.clock)}</div></div>`).join('')}</div>` : ''}
+    <div class="tabs"><button class="tab ${tab === 'live' ? 'on' : ''}" onclick="setTab('live')">Open (${live.length})</button>
+      <button class="tab ${tab === 'settled' ? 'on' : ''}" onclick="setTab('settled')">Settled (${settled.length})</button></div>
+    ${shown.length ? `<div class="bets">${shown.map(betHTML).join('')}</div>` : `<div class="empty">${tab === 'live' ? 'No open bets.<br>Screenshot a FanDuel slip and tap <b>Track Bet</b> in the share sheet.' : 'Nothing settled in the last 36 hours.'}</div>`}
+  </div>`;
+  tickClock();
+}
+function renderStale(msg) {
+  if (!state.bets.length) $('#app').innerHTML = `<div class="setup"><h1 style="font-family:var(--cond)">Can't reach the tracker</h1><p>${esc(msg)}</p><button class="btn" onclick="openSettings()">Check settings</button></div>`;
+  else { const d = document.querySelector('.live-dot'); if (d) d.classList.add('stale'); }
+}
+function setTab(t) { tab = t; store('bt_tab', t); render(); }
+function tickClock() { const k = $('#kclock'); if (k) k.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+
+// ───────── setup ─────────
+function renderSetup() {
+  $('#app').innerHTML = `<div class="setup">
+    <h1 style="font-family:var(--cond);text-transform:uppercase;font-size:34px;margin:0 0 6px">Live bets</h1>
+    <p>Paste your Supabase function address and your tracker key. They're saved on this device only.</p>
+    <label>Function URL</label><input id="s-url" placeholder="https://xxxx.supabase.co/functions/v1/bets" value="${esc(CFG.url)}">
+    <label>Tracker key</label><input id="s-key" placeholder="your TRACKER_KEY" value="${esc(CFG.key)}">
+    <div class="actions"><button class="btn primary" onclick="saveSetup()">Connect</button><button class="btn" onclick="startDemo()">Try demo</button></div></div>`;
+}
+function saveSetup() {
+  CFG = { url: $('#s-url').value.trim().replace(/\/$/, ''), key: $('#s-key').value.trim() };
+  store('bt_url', CFG.url); store('bt_key', CFG.key); store('bt_demo'); DEMO = false; closeModal(); start();
+}
+function startDemo() { DEMO = true; store('bt_demo', '1'); closeModal(); start(); }
+function openSettings() {
+  $('#sheet').innerHTML = `<h2>Settings</h2>
+    <label>Function URL</label><input id="s-url" value="${esc(CFG.url)}"><label>Tracker key</label><input id="s-key" value="${esc(CFG.key)}">
+    <p style="color:var(--dim);font-size:13px;line-height:1.5">Tablet in the frame: open this page with <b>?kiosk=1</b> at the end of the address for the big, button-free view.</p>
+    <div class="actions"><button class="btn primary" onclick="saveSetup()">Save</button>${DEMO ? '<button class="btn" onclick="saveSetup()">Leave demo</button>' : '<button class="btn" onclick="startDemo()">Demo mode</button>'}<span class="spacer"></span><button class="btn ghost" onclick="closeModal()">Close</button></div>`;
+  $('#modal').classList.add('open');
+}
+
+// ───────── add / edit ─────────
+let editing = null;
+function blankLeg() { return { kind: 'prop', player: '', team: '', stat: 'points', side: 'over', line: '' }; }
+function openEditor(id) {
+  const b = id ? state.bets.find((x) => x.id === id) : null;
+  editing = { id: b?.id || null, label: b?.label || '', stake: b?.stake ?? '', odds: b?.odds ?? '', to_win: b?.to_win ?? '', legs: b ? (b.legs || []).map((l) => ({ ...l })) : [blankLeg()], raw: b?.raw_text || '' };
+  if (!editing.legs.length) editing.legs.push(blankLeg());
+  drawEditor(); $('#modal').classList.add('open');
+}
+function drawEditor() {
+  const e = editing;
+  const KINDS = { prop: 'Player prop', spread: 'Spread', moneyline: 'Moneyline / Draw', total: 'Game total', btts: 'Both teams score' };
+  const statOptions = (cur) => STAT_GROUPS.map(([g, list]) => `<optgroup label="${g}">${list.map((s) => `<option value="${s}" ${cur === s ? 'selected' : ''}>${STAT_NAMES[s]}</option>`).join('')}</optgroup>`).join('');
+  const gameField = (l, i, need) => `<div><label>Game ${need ? '' : '(optional)'}</label><input value="${esc(l.game_label)}" placeholder="Chiefs @ Bengals" oninput="editing.legs[${i}].game_label=this.value"></div>`;
+  $('#sheet').innerHTML = `<h2>${e.id ? 'Edit bet' : 'Add bet'}</h2>
+    <div class="row"><div><label>Stake $</label><input inputmode="decimal" value="${esc(e.stake)}" oninput="editing.stake=this.value"></div>
+    <div><label>Odds</label><input inputmode="numeric" placeholder="+264" value="${esc(e.odds)}" oninput="editing.odds=this.value"></div>
+    <div><label>To win $</label><input inputmode="decimal" value="${esc(e.to_win)}" oninput="editing.to_win=this.value"></div></div>
+    ${e.legs.map((l, i) => `<div class="leg-edit">
+      <div class="row"><div><label>Leg ${i + 1}</label><select onchange="editing.legs[${i}].kind=this.value;drawEditor()">
+        ${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${l.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        ${l.kind === 'prop' ? `<div><label>Player</label><input value="${esc(l.player)}" placeholder="Patrick Mahomes" oninput="editing.legs[${i}].player=this.value"></div>`
+        : ['total', 'btts'].includes(l.kind) ? gameField(l, i, true)
+        : `<div><label>Team${l.kind === 'moneyline' ? ' (or Draw)' : ''}</label><input value="${esc(l.team)}" placeholder="Kansas City Chiefs" oninput="editing.legs[${i}].team=this.value"></div>`}</div>
+      <div class="row">
+        ${l.kind === 'prop' ? `<div><label>Stat</label><select onchange="editing.legs[${i}].stat=this.value">${statOptions(l.stat)}</select></div>` : ''}
+        ${['prop', 'total'].includes(l.kind) ? `<div><label>Over / under</label><select onchange="editing.legs[${i}].side=this.value"><option value="over" ${l.side !== 'under' ? 'selected' : ''}>Over</option><option value="under" ${l.side === 'under' ? 'selected' : ''}>Under</option></select></div>` : ''}
+        ${l.kind === 'btts' ? `<div><label>Pick</label><select onchange="editing.legs[${i}].side=this.value"><option value="yes" ${l.side !== 'no' ? 'selected' : ''}>Yes</option><option value="no" ${l.side === 'no' ? 'selected' : ''}>No</option></select></div>` : ''}
+        ${['prop', 'spread', 'total'].includes(l.kind) ? `<div><label>Line</label><input inputmode="decimal" value="${esc(l.line)}" placeholder="${l.kind === 'spread' ? '-3.5' : l.kind === 'total' ? '47.5' : '0.5 = anytime'}" oninput="editing.legs[${i}].line=this.value"></div>` : ''}
+        ${['prop', 'spread', 'moneyline'].includes(l.kind) ? gameField(l, i, l.kind === 'moneyline' && /^(draw|tie)$/i.test(l.team || '')) : ''}</div>
+      ${e.legs.length > 1 ? `<button class="btn ghost danger" style="margin-top:8px" onclick="editing.legs.splice(${i},1);drawEditor()">Remove leg</button>` : ''}
+    </div>`).join('')}
+    <div class="actions"><button class="btn" onclick="editing.legs.push(blankLeg());drawEditor()">+ Leg</button></div>
+    <p style="color:var(--dim);font-size:12.5px;line-height:1.5;margin:12px 0 0">Works for NBA, college basketball, NFL, college football, NHL and the big soccer leagues. The sport is figured out automatically. Adding the game helps it find the right one faster.</p>
+    ${e.raw ? `<label>Text read from the screenshot</label><pre style="white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;color:var(--dim);max-height:160px;overflow:auto">${esc(e.raw)}</pre>` : ''}
+    <div class="actions"><button class="btn primary" onclick="saveEditor()">${e.id ? 'Save' : 'Track it'}</button>
+      ${e.id ? '<button class="btn danger" onclick="deleteBet()">Delete</button>' : ''}<span class="spacer"></span><button class="btn ghost" onclick="closeModal()">Cancel</button></div>`;
+}
+function num(v) { const n = parseFloat(String(v).replace(/[$,+]/g, '')); return isNaN(n) ? null : n; }
+async function saveEditor() {
+  const e = editing;
+  const legs = e.legs.map((l) => ({
+      kind: l.kind, player: l.kind === 'prop' ? (l.player || '').trim() : null,
+      team: ['spread', 'moneyline'].includes(l.kind) ? (l.team || '').trim() : null,
+      stat: l.kind === 'prop' ? l.stat : null,
+      side: ['prop', 'total'].includes(l.kind) ? (l.side === 'under' ? 'under' : 'over') : l.kind === 'btts' ? (l.side === 'no' ? 'no' : 'yes') : null,
+      line: ['prop', 'spread', 'total'].includes(l.kind) ? num(l.line) : null,
+      game_label: (l.game_label || '').trim() || null }))
+    .filter((l) => (l.kind === 'prop' ? l.player && l.line != null : l.kind === 'moneyline' ? l.team : ['total', 'btts'].includes(l.kind) ? l.game_label && (l.kind === 'btts' || l.line != null) : l.team && l.line != null));
+  if (!legs.length) return toast('Fill in at least one leg');
+  const odds = e.odds === '' ? null : parseInt(String(e.odds).replace('+', ''));
+  const payload = { id: e.id, legs, stake: num(e.stake), odds: isNaN(odds) ? null : odds, to_win: num(e.to_win), label: e.label || null };
+  try { await api(e.id ? 'update' : 'add', payload); closeModal(); toast(e.id ? 'Saved' : 'Tracking it'); refresh(); }
+  catch (err) { toast('Error: ' + err.message); }
+}
+async function deleteBet() {
+  try { await api('delete', { id: editing.id }); closeModal(); toast('Deleted'); refresh(); } catch (err) { toast('Error: ' + err.message); }
+}
+function closeModal() { $('#modal').classList.remove('open'); editing = null; }
+$('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') closeModal(); });
+
+// ───────── demo data ─────────
+const demo = (() => {
+  const t = Date.now();
+  return {
+    watched_at: new Date(t).toISOString(),
+    games: [
+      { id: 'g1', sport: 'NBA', label: 'BOS @ MIA', away: 78, home: 70, state: 'in', clock: '5:00 - 3rd' },
+      { id: 'g5', sport: 'NFL', label: 'KC @ CIN', away: 24, home: 17, state: 'in', clock: '8:12 - 3rd' },
+      { id: 'g6', sport: 'EPL', label: 'CHE @ ARS', away: 1, home: 2, state: 'in', clock: "70'" },
+      { id: 'g2', sport: 'NBA', label: 'DEN @ PHX', away: 51, home: 49, state: 'in', clock: 'Halftime' },
+      { id: 'g7', sport: 'NHL', label: 'EDM @ BUF', state: 'pre', start: new Date(t + 3600e3).toISOString() },
+      { id: 'g4', sport: 'NBA', label: 'NY @ CHA', away: 112, home: 104, state: 'post', clock: 'Final' },
+    ],
+    bets: [
+      { id: 'b1', source: 'bot', label: '2 Leg Parlay', odds: 264, stake: 10, to_win: 26.4, status: 'open', legs: [
+        { kind: 'prop', player: 'Jayson Tatum', stat: 'points', side: 'over', line: 27.5, current: 19, status: 'on_pace', detail: '5:00 - 3rd · 19 pts', game_id: 'g1', game_label: 'BOS @ MIA' },
+        { kind: 'spread', team: 'Celtics', line: -4.5, current: 8, status: 'on_pace', detail: '5:00 - 3rd · +8', game_id: 'g1' }] },
+      { id: 'b2', source: 'manual', label: 'Same Game Parlay', odds: 410, stake: 5, to_win: 20.5, status: 'open', legs: [
+        { kind: 'prop', player: 'Nikola Jokić', stat: 'rebounds', side: 'over', line: 11.5, current: 12, status: 'hit', detail: 'Halftime · 12 reb', game_id: 'g2' },
+        { kind: 'prop', player: 'Jamal Murray', stat: 'points', side: 'over', line: 19.5, current: 7, status: 'behind', detail: 'Halftime · 7 pts', game_id: 'g2' },
+        { kind: 'moneyline', team: 'Nuggets', current: 2, status: 'close', detail: 'Halftime · +2', game_id: 'g2' }] },
+      { id: 'b3', source: 'manual', label: '3 Leg Parlay', odds: 612, stake: 10, to_win: 61.2, status: 'open', legs: [
+        { kind: 'prop', player: 'Patrick Mahomes', stat: 'pass_yds', side: 'over', line: 249.5, current: 188, status: 'on_pace', detail: '8:12 - 3rd · 188 pass yds', game_id: 'g5' },
+        { kind: 'prop', player: 'Travis Kelce', stat: 'anytime_td', side: 'over', line: 0.5, current: 1, status: 'hit', detail: '8:12 - 3rd · 1 TD', game_id: 'g5' },
+        { kind: 'spread', team: 'Kansas City Chiefs', line: -3.5, current: 7, status: 'on_pace', detail: '8:12 - 3rd · KC 24-17 CIN', game_id: 'g5' }] },
+      { id: 'b5', source: 'manual', label: 'Same Game Parlay', odds: 450, stake: 5, to_win: 22.5, status: 'open', legs: [
+        { kind: 'moneyline', team: 'Arsenal', current: 1, status: 'on_pace', detail: "70' · CHE 1-2 ARS", game_id: 'g6' },
+        { kind: 'btts', side: 'yes', current: 2, status: 'hit', detail: "70' · CHE 1-2 ARS", game_id: 'g6' },
+        { kind: 'prop', player: 'Connor McDavid', stat: 'shots', side: 'over', line: 3.5, status: 'pending', detail: 'EDM @ BUF · 7:00 PM' }] },
+      { id: 'b4', source: 'bot', label: '2 Leg Parlay', odds: 255, stake: 10, to_win: 25.5, status: 'won', legs: [
+        { kind: 'prop', player: 'Jalen Brunson', stat: 'points', side: 'over', line: 24.5, current: 31, status: 'hit', detail: 'Final · 31 pts' },
+        { kind: 'prop', player: 'Karl-Anthony Towns', stat: 'rebounds', side: 'over', line: 11.5, current: 14, status: 'hit', detail: 'Final · 14 reb' }] },
+    ],
+  };
+})();
+async function demoApi(route, body) {
+  if (route === 'state') return demo;
+  if (route === 'add') demo.bets.unshift({ id: 'd' + Date.now(), source: 'manual', status: 'open', ...body, legs: body.legs.map((l) => ({ ...l, status: 'pending' })) });
+  if (route === 'update') Object.assign(demo.bets.find((b) => b.id === body.id), { ...body, status: 'open', legs: body.legs.map((l) => ({ ...l, status: 'pending' })) });
+  if (route === 'delete') demo.bets = demo.bets.filter((b) => b.id !== body.id);
+  return { ok: true };
+}
+
+// ───────── start ─────────
+let timer;
+async function start() {
+  clearInterval(timer);
+  if (!DEMO && (!CFG.url || !CFG.key)) return renderSetup();
+  await refresh();
+  timer = setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(tickClock, 15000);
+if (KIOSK && 'wakeLock' in navigator) {
+  const lock = () => navigator.wakeLock.request('screen').catch(() => {});
+  lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
+}
+start();
+</script>
+</body>
+</html>
