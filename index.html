@@ -416,7 +416,7 @@ const SCAN_SPORTS = [['nba', 'NBA'], ['ncaab', 'NCAAB'], ['nfl', 'NFL'], ['ncaaf
 // Odds API soccer keys the scanner supports (sports.py). Each league picked costs its own credits.
 const SCAN_LEAGUES = [['soccer_epl', 'Premier League'], ['soccer_uefa_champs_league', 'Champions League'], ['soccer_spain_la_liga', 'La Liga'],
   ['soccer_usa_mls', 'MLS'], ['soccer_italy_serie_a', 'Serie A'], ['soccer_germany_bundesliga', 'Bundesliga'], ['soccer_france_ligue_one', 'Ligue 1']];
-let finder = { leagues: new Set(load('bt_scan_leagues') ? load('bt_scan_leagues').split(',') : ['soccer_epl']), sports: new Set(load('bt_scan_sports') ? load('bt_scan_sports').split(',') : ['nba']), props: false, stake: Number(load('bt_scan_stake')) || 10, result: null, loading: false, credits: null, error: null };
+let finder = { leagues: new Set(load('bt_scan_leagues') ? load('bt_scan_leagues').split(',').filter(Boolean) : []), sports: new Set(load('bt_scan_sports') ? load('bt_scan_sports').split(',') : ['nba']), props: false, stake: Number(load('bt_scan_stake')) || 10, result: null, loading: false, credits: null, error: null };
 const scanUrl = () => CFG.url.replace(/\/bets$/, '/scan');
 async function scanApi(params) {
   if (DEMO) return demoScan(params);
@@ -445,7 +445,7 @@ function drawFinder() {
   $('#sheet').innerHTML = `<h2>Find parlays</h2>
     <p class="fnote">Compares FanDuel's price with the true chance from 9 other sportsbooks (Pinnacle counts triple). Legs must be −150 to +110 and worth 2–15% more than the market. Nothing is scanned until you press Scan.</p>
     <label>Sports</label><div class="fchips">${SCAN_SPORTS.map(([k, n]) => `<button class="tab ${f.sports.has(k) ? 'on' : ''}" onclick="toggleScanSport('${k}')">${n}</button>`).join('')}</div>
-    ${f.sports.has('soccer') ? `<label>Soccer leagues <span style="text-transform:none;letter-spacing:0">(each one costs its own credits)</span></label><div class="fchips">${SCAN_LEAGUES.map(([k, n]) => `<button class="tab ${f.leagues.has(k) ? 'on' : ''}" onclick="toggleScanLeague('${k}')">${n}</button>`).join('')}</div>` : ''}
+    ${f.sports.has('soccer') ? `<label>Soccer leagues <span style="text-transform:none;letter-spacing:0">(each one costs its own credits; none picked = soccer skipped)</span></label><div class="fchips">${SCAN_LEAGUES.map(([k, n]) => `<button class="tab ${f.leagues.has(k) ? 'on' : ''}" onclick="toggleScanLeague('${k}')">${n}</button>`).join('')}</div>` : ''}
     <div class="row" style="grid-template-columns:1fr 1fr;margin-top:4px">
       <div><label>Stake $</label><input inputmode="decimal" value="${esc(f.stake)}" oninput="finder.stake=parseFloat(this.value)||10;store('bt_scan_stake',finder.stake)"></div>
       <div><label>Player props</label><select onchange="finder.props=this.value==='1';drawFinder()"><option value="0" ${!f.props ? 'selected' : ''}>Off (game lines)</option><option value="1" ${f.props ? 'selected' : ''}>On (more credits)</option></select></div></div>
@@ -472,14 +472,17 @@ function scanCost() {
   return c;
 }
 function toggleScanLeague(k) {
-  if (finder.leagues.has(k)) { if (finder.leagues.size > 1) finder.leagues.delete(k); } else finder.leagues.add(k);
+  if (finder.leagues.has(k)) finder.leagues.delete(k); else finder.leagues.add(k);  // no league is picked by default; all can be unticked
   store('bt_scan_leagues', [...finder.leagues].join(',')); drawFinder();
 }
 function toggleScanSport(k) { finder.sports.has(k) ? finder.sports.delete(k) : finder.sports.add(k); store('bt_scan_sports', [...finder.sports].join(',')); drawFinder(); }
 async function runFinder(fresh) {
   finder.loading = true; finder.error = null; drawFinder();
   try {
-    finder.result = await scanApi({ sports: [...finder.sports].join(','), props: finder.props ? '1' : '0', stake: finder.stake, fresh: fresh ? '1' : '0', soccer_leagues: [...finder.leagues].join(',') });
+    // soccer only scans the leagues ticked; with none ticked, soccer is skipped (no default league)
+    const sendSports = [...finder.sports].filter((x) => x !== 'soccer' || finder.leagues.size > 0);
+    if (!sendSports.length) { finder.error = 'Pick a sport, or at least one soccer league.'; finder.loading = false; drawFinder(); return; }
+    finder.result = await scanApi({ sports: sendSports.join(','), props: finder.props ? '1' : '0', stake: finder.stake, fresh: fresh ? '1' : '0', soccer_leagues: [...finder.leagues].join(',') });
     if (finder.result.quota?.credits_left != null) finder.credits = finder.result.quota.credits_left;
   } catch (e) { finder.error = 'Scan failed: ' + e.message; }
   finder.loading = false; drawFinder();
